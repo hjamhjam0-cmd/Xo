@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لعبة x , o</title>
+<meta name="claude:search" content="لعبة إكس أو (tic-tac-toe) بالعربية. تبدأ بشاشة ترحيب ثم تختار اللعب ضد الكمبيوتر أو بين لاعبين، وعند الفوز تظهر رسالة حب. فيها أصوات للحركات، وعداد فوز دائم لكل لاعب، وشريط رسائل متحركة مازحة، ويمكن اللعب أونلاين بين جهازين برمز غرفة. تصميم هادئ بألوان الوردي والفيروزي، يعمل على الجوال.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root {
+    --bg:#FBF3F5; --card:#FFFFFF; --ink:#2A2140; --muted:#7A6F8E; --line:#E9DCE3;
+    --x:#D6456B; --o:#1F9E96; --btn:#2A2140; --btnink:#FFFFFF; --win:#FDE6EC;
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#1E1B3A; --card:#2B2750; --ink:#F4EDF7; --muted:#A9A0C4; --line:#3D3866;
+      --x:#FF7A9C; --o:#5FD6CC; --btn:#F4EDF7; --btnink:#1E1B3A; --win:#4A2D55;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#1E1B3A; --card:#2B2750; --ink:#F4EDF7; --muted:#A9A0C4; --line:#3D3866;
+    --x:#FF7A9C; --o:#5FD6CC; --btn:#F4EDF7; --btnink:#1E1B3A; --win:#4A2D55;
+  }
+  html { height:100%; scroll-padding-top:env(safe-area-inset-top, 0px); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:"Geeza Pro","Noto Naskh Arabic","Segoe UI",system-ui,sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:16px 16px 76px; }
+  [hidden] { display:none !important; }
+  .screen { width:100%; max-width:420px; display:flex; flex-direction:column; align-items:center; gap:18px; text-align:center; }
+  h1 { margin:0; font-size:2rem; line-height:1.4; }
+  h1 .x { color:var(--x); } h1 .o { color:var(--o); }
+  .sub { margin:0; color:var(--muted); font-size:1.1rem; line-height:1.7; }
+  .btn { width:100%; border:0; border-radius:14px; padding:15px 18px; font:inherit; font-size:1.1rem;
+    background:var(--btn); color:var(--btnink); }
+  .btn.alt { background:var(--card); color:var(--ink); border:1.5px solid var(--line); }
+  .btn:active { transform:scale(.98); }
+  .btn:focus-visible, .cell:focus-visible { outline:3px solid var(--o); outline-offset:2px; }
+  .menu { width:100%; display:flex; flex-direction:column; gap:10px; }
+  .score { display:flex; gap:10px; width:100%; }
+  .score div { flex:1; background:var(--card); border:1.5px solid var(--line); border-radius:12px; padding:8px 4px; font-size:.95rem; color:var(--muted); }
+  .score b { display:block; font-size:1.4rem; color:var(--ink); }
+  #status { font-size:1.2rem; min-height:1.8em; }
+  .board { width:min(100%, 50vh); aspect-ratio:1; display:grid; grid-template-columns:repeat(3,1fr); gap:8px; direction:ltr; }
+  .cell { border:0; border-radius:14px; background:var(--card); border:1.5px solid var(--line);
+    font:inherit; font-size:clamp(2.6rem, 16vw, 4.6rem); font-weight:700; line-height:1; color:var(--ink); }
+  .cell.X { color:var(--x); } .cell.O { color:var(--o); }
+  .cell.win { background:var(--win); border-color:var(--x); }
+  #result { width:100%; display:flex; flex-direction:column; gap:10px; }
+  #love { font-size:1.6rem; color:var(--x); margin:0; }
+  #who { font-size:1.2rem; margin:0; }
+  .code { width:100%; padding:14px; border-radius:14px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); font:inherit; font-size:1.4rem; text-align:center; letter-spacing:.4em; direction:ltr; }
+  .roominfo { margin:0; color:var(--muted); font-size:.95rem; }
+  .mute { position:fixed; top:calc(env(safe-area-inset-top, 0px) + 10px); left:12px; z-index:5; width:42px; height:42px; border-radius:50%; background:var(--card); border:1.5px solid var(--line); font-size:1.2rem; color:var(--ink); }
+  .ticker { position:fixed; left:0; right:0; bottom:env(safe-area-inset-bottom, 0px); height:52px; background:var(--card); border-top:1.5px solid var(--line); overflow:hidden; direction:ltr; }
+  .tmsg { position:absolute; top:50%; left:0; white-space:nowrap; direction:rtl; font-size:1.05rem; color:var(--ink); will-change:transform; }
+  @media (prefers-reduced-motion: no-preference) { #love { animation:pop .5s ease-out; } }
+  @keyframes pop { from { transform:scale(.7); opacity:0; } to { transform:scale(1); opacity:1; } }
+</style>
+</head>
+<body>
+
+<button class="mute" id="mute" aria-label="الصوت">🔊</button>
+
+<section id="welcome" class="screen">
+  <h1>مرحبا بك في لعبة <span dir="ltr"><span class="x">x</span> , <span class="o">o</span></span></h1>
+  <p class="sub">اللعبة خاصة بغسق ومحمد والكمبيوتر</p>
+  <button class="btn" id="start">ابدأ اللعب</button>
+</section>
+
+<section id="menu" class="screen" hidden>
+  <h1>من سيلعب؟</h1>
+  <div class="menu">
+    <button class="btn" data-mode="1">غسق ضد الكمبيوتر</button>
+    <button class="btn" data-mode="2">محمد ضد الكمبيوتر</button>
+    <button class="btn" data-mode="3">غسق ضد محمد</button>
+    <button class="btn alt" id="goOnline">العب أونلاين</button>
+  </div>
+  <div class="score tally">
+    <div><span>غسق فازت</span><b class="tG">0</b></div>
+    <div><span>محمد فاز</span><b class="tM">0</b></div>
+    <div><span>الكمبيوتر فاز</span><b class="tC">0</b></div>
+  </div>
+  <button class="btn alt" id="resetTally">تصفير النتائج</button>
+</section>
+
+<section id="online" class="screen" hidden>
+  <h1>اللعب أونلاين</h1>
+  <p class="sub">أنشئ غرفة وأعطِ رمزها للطرف الآخر، أو ادخل برمز غرفة جاهزة</p>
+  <div class="menu">
+    <button class="btn" data-create="غسق">إنشاء غرفة: أنا غسق</button>
+    <button class="btn" data-create="محمد">إنشاء غرفة: أنا محمد</button>
+  </div>
+  <input id="code" class="code" inputmode="numeric" maxlength="4" placeholder="رمز الغرفة" autocomplete="off">
+  <button class="btn alt" id="join">دخول الغرفة</button>
+  <p class="sub" id="onMsg" aria-live="polite"></p>
+  <button class="btn alt" id="onBack">رجوع</button>
+</section>
+
+<section id="game" class="screen" hidden>
+  <div class="score tally">
+    <div><span>غسق فازت</span><b class="tG">0</b></div>
+    <div><span>محمد فاز</span><b class="tM">0</b></div>
+    <div><span>الكمبيوتر فاز</span><b class="tC">0</b></div>
+  </div>
+  <p id="roomInfo" class="roominfo" hidden></p>
+  <div id="status" aria-live="polite"></div>
+  <div class="board" id="board"></div>
+  <div id="result" hidden>
+    <p id="who"></p>
+    <p id="love"></p>
+    <button class="btn" id="again">العب مرة أخرى</button>
+    <button class="btn alt" id="toMenu">القائمة</button>
+  </div>
+  <div class="ticker" id="ticker" aria-hidden="true"></div>
+</section>
+
+<script>
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const $ = id => document.getElementById(id);
+let names, vsPc, board, turn, over;
+let onl = null;
+
+/* الأصوات */
+let ac = null, muted = false;
+function ensureAudio() {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+  } catch (e) { ac = null; }
+}
+function tone(f1, f2, t0, dur, type, vol) {
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0;
+  o.type = type;
+  o.frequency.setValueAtTime(f1, t);
+  o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function sfx(kind) {
+  if (muted) return;
+  ensureAudio();
+  if (!ac) return;
+  try {
+    if (kind === 'X') tone(880, 660, 0, 0.14, 'triangle', 0.25);
+    else if (kind === 'O') tone(330, 220, 0, 0.2, 'sine', 0.35);
+    else if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.12, 0.25, 'triangle', 0.25));
+    else if (kind === 'draw') { tone(400, 300, 0, 0.2, 'sine', 0.25); tone(300, 220, 0.2, 0.3, 'sine', 0.25); }
+    else tone(600, 700, 0, 0.06, 'square', 0.08);
+  } catch (e) {}
+}
+
+/* عداد الفوز */
+const tally = { 'غسق':0, 'محمد':0, 'الكمبيوتر':0 };
+try {
+  const saved = JSON.parse(localStorage.getItem('xoTally') || 'null');
+  if (saved) for (const k in tally) tally[k] = +saved[k] || 0;
+} catch (e) {}
+function renderTally() {
+  const src = (onl && onl.data) ? Object.assign({ 'الكمبيوتر':0 }, onl.data.wins) : tally;
+  document.querySelectorAll('.tC').forEach(e => e.parentElement.hidden = !!onl);
+  document.querySelectorAll('.tG').forEach(e => e.textContent = src['غسق']);
+  document.querySelectorAll('.tM').forEach(e => e.textContent = src['محمد']);
+  document.querySelectorAll('.tC').forEach(e => e.textContent = src['الكمبيوتر']);
+}
+function saveTally() { try { localStorage.setItem('xoTally', JSON.stringify(tally)); } catch (e) {} }
+function addWin(n) { tally[n]++; saveTally(); renderTally(); }
+
+/* شريط الرسائل */
+const MSGS = [
+  'غسق ليش تردين تخسريني',
+  'غسق انتبهي ترا اذا خسرت احذفها',
+  'ولج غويسقق صار رايج تخسريني هااااا؟؟؟؟؟',
+  'عوفي الرسايل انتبهي للعب',
+  'ولج ركزي موتبجين اذا خسرتي',
+  'مو جاي اكلج عوفي الرسايل لا تقريهن ؟',
+  'استغفرالله',
+  'عينج حبي',
+  'خالي شنيه انطينا مجال',
+  'خل افوز 🥹🥹'
+];
+let pool = [], lastMsg = '', tickTimer = null;
+function buildPool() {
+  const list = [];
+  MSGS.forEach(m => { const n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) list.push(m); });
+  for (let t = 0; t < 200; t++) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    if (list.every((m, i) => i === 0 || m !== list[i - 1])) break;
+  }
+  return list;
+}
+function nextMsg() {
+  if (!pool.length) pool = buildPool();
+  let m = pool.shift();
+  if (m === lastMsg && pool.length) { pool.push(m); m = pool.shift(); }
+  lastMsg = m;
+  return m;
+}
+function flyMsg() {
+  const bar = $('ticker'), el = document.createElement('span');
+  el.className = 'tmsg'; el.textContent = nextMsg();
+  bar.appendChild(el);
+  const W = bar.clientWidth, w = el.offsetWidth;
+  el.style.transform = 'translate(' + W + 'px,-50%)';
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.style.transform = 'translate(' + ((W - w) / 2) + 'px,-50%)';
+    setTimeout(() => el.remove(), 2800);
+    return;
+  }
+  const a = el.animate(
+    [{ transform: 'translate(' + W + 'px,-50%)' }, { transform: 'translate(' + (-w) + 'px,-50%)' }],
+    { duration: 3400, easing: 'linear', fill: 'forwards' });
+  a.onfinish = () => el.remove();
+}
+function startTicker() { if (tickTimer) return; flyMsg(); tickTimer = setInterval(flyMsg, 3000); }
+function stopTicker() { clearInterval(tickTimer); tickTimer = null; $('ticker').textContent = ''; }
+
+function show(id) {
+  ['welcome','menu','online','game'].forEach(s => $(s).hidden = s !== id);
+  if (id === 'game') startTicker(); else stopTicker();
+}
+
+function winnerLine(b) {
+  for (const l of LINES) if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[0]] === b[l[2]]) return l;
+  return null;
+}
+function minimax(b, t) {
+  const l = winnerLine(b);
+  if (l) return b[l[0]] === 'O' ? 1 : -1;
+  if (b.every(Boolean)) return 0;
+  const res = [];
+  for (let i = 0; i < 9; i++) if (!b[i]) {
+    b[i] = t; res.push(minimax(b, t === 'O' ? 'X' : 'O')); b[i] = '';
+  }
+  return t === 'O' ? Math.max(...res) : Math.min(...res);
+}
+function pcPick() {
+  const free = board.map((v, i) => v ? -1 : i).filter(i => i >= 0);
+  if (free.length >= 8) return !board[4] ? 4 : [0,2,6,8][Math.floor(Math.random()*4)];
+  if (Math.random() < 0.3) return free[Math.floor(Math.random()*free.length)];
+  let best = -2, move = free[0];
+  for (const i of free) {
+    board[i] = 'O'; const s = minimax(board, 'X'); board[i] = '';
+    if (s > best) { best = s; move = i; }
+  }
+  return move;
+}
+
+const cells = [];
+for (let i = 0; i < 9; i++) {
+  const c = document.createElement('button');
+  c.className = 'cell'; c.setAttribute('aria-label', 'خانة ' + (i + 1));
+  c.addEventListener('click', () => play(i));
+  $('board').appendChild(c); cells.push(c);
+}
+
+function render() {
+  cells.forEach((c, i) => { c.textContent = board[i]; c.className = 'cell ' + board[i]; });
+}
+function setStatus() {
+  $('status').textContent = over ? '' : 'دور ' + names[turn] + ' (' + turn + ')';
+}
+function newRound() {
+  board = Array(9).fill(''); turn = 'X'; over = false;
+  $('result').hidden = true; render(); setStatus();
+}
+function play(i) {
+  if (onl) return onlinePlay(i);
+  if (over || board[i] || (vsPc && turn === 'O')) return;
+  place(i);
+}
+function place(i) {
+  board[i] = turn; render(); sfx(turn);
+  const l = winnerLine(board);
+  if (l || board.every(Boolean)) return finish(l);
+  turn = turn === 'X' ? 'O' : 'X'; setStatus();
+  if (vsPc && turn === 'O') setTimeout(() => { if (!over) place(pcPick()); }, 550);
+}
+function finish(l) {
+  over = true; setStatus();
+  if (l) {
+    l.forEach(i => cells[i].classList.add('win'));
+    const w = board[l[0]]; addWin(names[w]); sfx('win');
+    $('who').textContent = 'فاز ' + names[w] + '!';
+    $('love').textContent = '♥ احبك ' + (Math.random() < 0.7 ? 'غسق' : 'محمد') + ' ♥';
+    $('love').hidden = false;
+  } else {
+    sfx('draw');
+    $('who').textContent = 'تعادل!';
+    $('love').hidden = true;
+  }
+  
+  $('result').hidden = false;
+}
+
+$('start').addEventListener('click', () => { sfx('click'); show('menu'); });
+document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+  const m = b.dataset.mode;
+  names = m === '1' ? { X:'غسق', O:'الكمبيوتر' } : m === '2' ? { X:'محمد', O:'الكمبيوتر' } : { X:'غسق', O:'محمد' };
+  vsPc = m !== '3';
+  
+  
+  show('game'); newRound();
+}));
+$('again').addEventListener('click', () => onl ? onlineAgain() : newRound());
+$('toMenu').addEventListener('click', () => { leaveOnline(); show('menu'); });
+$('mute').addEventListener('click', () => {
+  muted = !muted;
+  $('mute').textContent = muted ? '🔇' : '🔊';
+  if (!muted) sfx('click');
+});
+let armed = null;
+$('resetTally').addEventListener('click', e => {
+  const b = e.currentTarget;
+  if (!armed) {
+    b.textContent = 'اضغط مرة أخرى للتأكيد';
+    armed = setTimeout(() => { armed = null; b.textContent = 'تصفير النتائج'; }, 3000);
+    return;
+  }
+  clearTimeout(armed); armed = null; b.textContent = 'تصفير النتائج';
+  for (const k in tally) tally[k] = 0;
+  saveTally(); renderTally();
+});
+
+/* اللعب أونلاين */
+const OTHER = { 'غسق':'محمد', 'محمد':'غسق' };
+const E9 = '.........';
+const WRITE_ERR = 'تعذر الحفظ. يجب أن تكون مسجلاً في Claude ومدعواً إلى الصفحة بصلاحية تسمح لك باللعب.';
+function onMsg(t) { $('onMsg').textContent = t; }
+async function getDb() {
+  try { return (typeof claude !== 'undefined') ? await claude.use('db') : null; } catch (e) { return null; }
+}
+async function createRoom(me) {
+  onMsg('جارٍ إنشاء الغرفة...');
+  const db = await getDb();
+  if (!db) return onMsg('اللعب أونلاين غير متاح. افتح الصفحة وأنت مسجل الدخول في Claude.');
+  try {
+    let code, ref = null;
+    for (let t = 0; t < 5; t++) {
+      code = String(1000 + Math.floor(Math.random() * 9000));
+      const r = db.doc('rooms/' + code);
+      const s = await r.get();
+      if (!s.exists) { ref = r; break; }
+    }
+    if (!ref) return onMsg('حاول مرة أخرى.');
+    await ref.set({ board:E9, turn:'X', over:false, line:null, win:'', love:'', round:1, joined:false,
+      names:{ X:me, O:OTHER[me] }, wins:{ 'غسق':0, 'محمد':0 }, created:Date.now() });
+    enterRoom(ref, code, 'X');
+  } catch (e) { onMsg(WRITE_ERR); }
+}
+async function joinRoom() {
+  const code = $('code').value.trim();
+  if (!/^[0-9]{4}$/.test(code)) return onMsg('اكتب رمز الغرفة المكون من 4 أرقام.');
+  const db = await getDb();
+  if (!db) return onMsg('اللعب أونلاين غير متاح. افتح الصفحة وأنت مسجل الدخول في Claude.');
+  try {
+    const ref = db.doc('rooms/' + code), s = await ref.get();
+    if (!s.exists) return onMsg('لا توجد غرفة بهذا الرمز.');
+    if (s.data().joined) return onMsg('الغرفة ممتلئة.');
+    await ref.update({ joined:true });
+    enterRoom(ref, code, 'O');
+  } catch (e) { onMsg(WRITE_ERR); }
+}
+function enterRoom(ref, code, me) {
+  leaveOnline();
+  onl = { ref, code, me, data:null, unsub:null };
+  vsPc = false; board = Array(9).fill(''); over = false; turn = 'X'; names = { X:'', O:'' };
+  $('result').hidden = true;
+  show('game'); render(); renderTally();
+  $('status').textContent = 'جارٍ الاتصال بالغرفة...';
+  onl.unsub = ref.onSnapshot(onRoom, () => { $('status').textContent = 'انقطع الاتصال بالغرفة.'; });
+}
+function onRoom(snap) {
+  if (!onl || !snap.exists) return;
+  const d = snap.data(), p = onl.data;
+  onl.data = d;
+  names = d.names; turn = d.turn; over = d.over;
+  board = d.board.split('').map(c => c === '.' ? '' : c);
+  $('roomInfo').hidden = false;
+  $('roomInfo').textContent = 'غرفة ' + onl.code + ' - أنت ' + d.names[onl.me] + ' (' + onl.me + ')';
+  render();
+  if (p) for (let i = 0; i < 9; i++) if (p.board[i] === '.' && d.board[i] !== '.') sfx(d.board[i]);
+  if (d.over) {
+    if (d.line) d.line.forEach(i => cells[i].classList.add('win'));
+    $('who').textContent = d.win === 'D' ? 'تعادل!' : 'فاز ' + d.names[d.win] + '!';
+    $('love').textContent = '♥ ' + d.love + ' ♥';
+    $('love').hidden = d.win === 'D';
+    $('result').hidden = false;
+    if (p && !p.over) setTimeout(() => sfx(d.win === 'D' ? 'draw' : 'win'), 250);
+  } else {
+    $('result').hidden = true;
+  }
+  renderTally();
+  $('status').textContent = !d.joined ? 'بانتظار الطرف الثاني. رمز الغرفة: ' + onl.code
+    : d.over ? '' : (d.turn === onl.me ? 'دورك الآن (' + d.turn + ')' : 'دور ' + d.names[d.turn] + ' (' + d.turn + ')');
+}
+async function onlinePlay(i) {
+  const d = onl.data;
+  if (!d || !d.joined || d.over || d.turn !== onl.me || d.board[i] !== '.') return;
+  const b = d.board.split('');
+  b[i] = onl.me;
+  const arr = b.map(c => c === '.' ? '' : c);
+  const l = winnerLine(arr);
+  const upd = { board:b.join(''), turn:onl.me === 'X' ? 'O' : 'X' };
+  if (l || arr.every(Boolean)) {
+    upd.over = true; upd.line = l; upd.win = l ? onl.me : 'D'; upd.love = '';
+    if (l) {
+      upd.love = 'احبك ' + (Math.random() < 0.7 ? 'غسق' : 'محمد');
+      upd.wins = Object.assign({ 'غسق':0, 'محمد':0 }, d.wins);
+      upd.wins[d.names[onl.me]]++;
+    }
+  }
+  try { await onl.ref.update(upd); } catch (e) { $('status').textContent = WRITE_ERR; }
+}
+async function onlineAgain() {
+  try {
+    await onl.ref.update({ board:E9, turn:'X', over:false, line:null, win:'', love:'', round:((onl.data && onl.data.round) || 1) + 1 });
+  } catch (e) { $('status').textContent = WRITE_ERR; }
+}
+function leaveOnline() {
+  if (!onl) return;
+  try { if (onl.unsub) onl.unsub(); } catch (e) {}
+  onl = null;
+  $('roomInfo').hidden = true;
+  renderTally();
+}
+$('goOnline').addEventListener('click', () => { sfx('click'); onMsg(''); show('online'); });
+document.querySelectorAll('[data-create]').forEach(b => b.addEventListener('click', () => { sfx('click'); createRoom(b.dataset.create); }));
+$('join').addEventListener('click', () => { sfx('click'); joinRoom(); });
+$('onBack').addEventListener('click', () => show('menu'));
+renderTally();
+</script>
+</body>
+</html>
