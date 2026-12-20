@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لعبة x , o</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" crossorigin="anonymous"></script>
+<script>
+if (typeof Peer === 'undefined') {
+  document.write('<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" crossorigin="anonymous"><\/script>');
+}
+</script>
+<style>
+  :root {
+    --bg:#FBF3F5; --card:#FFFFFF; --ink:#2A2140; --muted:#7A6F8E; --line:#E9DCE3;
+    --x:#D6456B; --o:#1F9E96; --btn:#2A2140; --btnink:#FFFFFF; --win:#FDE6EC;
+    box-sizing:border-box;
+    padding-top:env(safe-area-inset-top, 0px); padding-bottom:env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#1E1B3A; --card:#2B2750; --ink:#F4EDF7; --muted:#A9A0C4; --line:#3D3866;
+      --x:#FF7A9C; --o:#5FD6CC; --btn:#F4EDF7; --btnink:#1E1B3A; --win:#4A2D55;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#1E1B3A; --card:#2B2750; --ink:#F4EDF7; --muted:#A9A0C4; --line:#3D3866;
+    --x:#FF7A9C; --o:#5FD6CC; --btn:#F4EDF7; --btnink:#1E1B3A; --win:#4A2D55;
+  }
+  html { height:100%; scroll-padding-top:env(safe-area-inset-top, 0px); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; height:100%; background:var(--bg); color:var(--ink);
+    font-family:"Geeza Pro","Noto Naskh Arabic","Segoe UI",system-ui,sans-serif;
+    display:flex; align-items:center; justify-content:center; padding:16px 16px 76px; }
+  [hidden] { display:none !important; }
+  .screen { width:100%; max-width:420px; display:flex; flex-direction:column; align-items:center; gap:18px; text-align:center; }
+  h1 { margin:0; font-size:2rem; line-height:1.4; }
+  h1 .x { color:var(--x); } h1 .o { color:var(--o); }
+  .sub { margin:0; color:var(--muted); font-size:1.1rem; line-height:1.7; }
+  .btn { width:100%; border:0; border-radius:14px; padding:15px 18px; font:inherit; font-size:1.1rem;
+    background:var(--btn); color:var(--btnink); }
+  .btn.alt { background:var(--card); color:var(--ink); border:1.5px solid var(--line); }
+  .btn:active { transform:scale(.98); }
+  .btn:focus-visible, .cell:focus-visible { outline:3px solid var(--o); outline-offset:2px; }
+  .menu { width:100%; display:flex; flex-direction:column; gap:10px; }
+  .score { display:flex; gap:10px; width:100%; }
+  .score div { flex:1; background:var(--card); border:1.5px solid var(--line); border-radius:12px; padding:8px 4px; font-size:.95rem; color:var(--muted); }
+  .score b { display:block; font-size:1.4rem; color:var(--ink); }
+  #status { font-size:1.2rem; min-height:1.8em; }
+  .board { width:min(100%, 50vh); aspect-ratio:1; display:grid; grid-template-columns:repeat(3,1fr); gap:8px; direction:ltr; }
+  .cell { border:0; border-radius:14px; background:var(--card); border:1.5px solid var(--line);
+    font:inherit; font-size:clamp(2.6rem, 16vw, 4.6rem); font-weight:700; line-height:1; color:var(--ink); }
+  .cell.X { color:var(--x); } .cell.O { color:var(--o); }
+  .cell.win { background:var(--win); border-color:var(--x); }
+  #result { width:100%; display:flex; flex-direction:column; gap:10px; }
+  #love { font-size:1.6rem; color:var(--x); margin:0; }
+  #who { font-size:1.2rem; margin:0; }
+  .code { width:100%; padding:14px; border-radius:14px; border:1.5px solid var(--line); background:var(--card); color:var(--ink); font:inherit; font-size:1.4rem; text-align:center; letter-spacing:.4em; direction:ltr; }
+  .roominfo { margin:0; color:var(--muted); font-size:.95rem; }
+  .mute { position:fixed; top:calc(env(safe-area-inset-top, 0px) + 10px); left:12px; z-index:5; width:42px; height:42px; border-radius:50%; background:var(--card); border:1.5px solid var(--line); font-size:1.2rem; color:var(--ink); }
+  .ticker { position:fixed; left:0; right:0; bottom:env(safe-area-inset-bottom, 0px); height:52px; background:var(--card); border-top:1.5px solid var(--line); overflow:hidden; direction:ltr; }
+  .tmsg { position:absolute; top:50%; left:0; white-space:nowrap; direction:rtl; font-size:1.05rem; color:var(--ink); will-change:transform; }
+  @media (prefers-reduced-motion: no-preference) { #love { animation:pop .5s ease-out; } }
+  @keyframes pop { from { transform:scale(.7); opacity:0; } to { transform:scale(1); opacity:1; } }
+</style>
+</head>
+<body>
+
+<button class="mute" id="mute" aria-label="الصوت">🔊</button>
+
+<section id="welcome" class="screen">
+  <h1>مرحبا بك في لعبة <span dir="ltr"><span class="x">x</span> , <span class="o">o</span></span></h1>
+  <p class="sub">اللعبة خاصة بغسق ومحمد والكمبيوتر</p>
+  <button class="btn" id="start">ابدأ اللعب</button>
+</section>
+
+<section id="menu" class="screen" hidden>
+  <h1>من سيلعب؟</h1>
+  <div class="menu">
+    <button class="btn" data-mode="1">غسق ضد الكمبيوتر</button>
+    <button class="btn" data-mode="2">محمد ضد الكمبيوتر</button>
+    <button class="btn" data-mode="3">غسق ضد محمد</button>
+    <button class="btn alt" id="goOnline">العب أونلاين</button>
+  </div>
+  <div class="score tally">
+    <div><span>غسق فازت</span><b class="tG">0</b></div>
+    <div><span>محمد فاز</span><b class="tM">0</b></div>
+    <div><span>الكمبيوتر فاز</span><b class="tC">0</b></div>
+  </div>
+  <button class="btn alt" id="resetTally">تصفير النتائج</button>
+</section>
+
+<section id="online" class="screen" hidden>
+  <h1>اللعب أونلاين</h1>
+  <p class="sub">أنشئ غرفة وأعطِ رمزها للطرف الآخر، أو ادخل برمز غرفة جاهزة</p>
+  <div class="menu">
+    <button class="btn" data-create="غسق">إنشاء غرفة: أنا غسق</button>
+    <button class="btn" data-create="محمد">إنشاء غرفة: أنا محمد</button>
+  </div>
+  <input id="code" class="code" inputmode="numeric" maxlength="4" placeholder="رمز الغرفة" autocomplete="off">
+  <button class="btn alt" id="join">دخول الغرفة</button>
+  <p class="sub" id="onMsg" aria-live="polite"></p>
+  <button class="btn alt" id="onBack">رجوع</button>
+</section>
+
+<section id="game" class="screen" hidden>
+  <div class="score tally">
+    <div><span>غسق فازت</span><b class="tG">0</b></div>
+    <div><span>محمد فاز</span><b class="tM">0</b></div>
+    <div><span>الكمبيوتر فاز</span><b class="tC">0</b></div>
+  </div>
+  <p id="roomInfo" class="roominfo" hidden></p>
+  <button class="btn alt" id="leave" hidden>خروج من الغرفة</button>
+  <div id="status" aria-live="polite"></div>
+  <div class="board" id="board"></div>
+  <div id="result" hidden>
+    <p id="who"></p>
+    <p id="love"></p>
+    <button class="btn" id="again">العب مرة أخرى</button>
+    <button class="btn alt" id="toMenu">القائمة</button>
+  </div>
+  <div class="ticker" id="ticker" aria-hidden="true"></div>
+</section>
+
+<script>
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const $ = id => document.getElementById(id);
+let names, vsPc, board, turn, over;
+let onl = null;
+
+/* الأصوات */
+let ac = null, muted = false;
+function ensureAudio() {
+  try {
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+  } catch (e) { ac = null; }
+}
+function tone(f1, f2, t0, dur, type, vol) {
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + t0;
+  o.type = type;
+  o.frequency.setValueAtTime(f1, t);
+  o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function sfx(kind) {
+  if (muted) return;
+  ensureAudio();
+  if (!ac) return;
+  try {
+    if (kind === 'X') tone(880, 660, 0, 0.14, 'triangle', 0.25);
+    else if (kind === 'O') tone(330, 220, 0, 0.2, 'sine', 0.35);
+    else if (kind === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(f, f, i * 0.12, 0.25, 'triangle', 0.25));
+    else if (kind === 'draw') { tone(400, 300, 0, 0.2, 'sine', 0.25); tone(300, 220, 0.2, 0.3, 'sine', 0.25); }
+    else tone(600, 700, 0, 0.06, 'square', 0.08);
+  } catch (e) {}
+}
+
+/* عداد الفوز */
+const tally = { 'غسق':0, 'محمد':0, 'الكمبيوتر':0 };
+try {
+  const saved = JSON.parse(localStorage.getItem('xoTally') || 'null');
+  if (saved) for (const k in tally) tally[k] = +saved[k] || 0;
+} catch (e) {}
+function renderTally() {
+  const src = (onl && onl.data) ? Object.assign({ 'الكمبيوتر':0 }, onl.data.wins) : tally;
+  document.querySelectorAll('.tC').forEach(e => e.parentElement.hidden = !!onl);
+  document.querySelectorAll('.tG').forEach(e => e.textContent = src['غسق']);
+  document.querySelectorAll('.tM').forEach(e => e.textContent = src['محمد']);
+  document.querySelectorAll('.tC').forEach(e => e.textContent = src['الكمبيوتر']);
+}
+function saveTally() { try { localStorage.setItem('xoTally', JSON.stringify(tally)); } catch (e) {} }
+function addWin(n) { tally[n]++; saveTally(); renderTally(); }
+
+/* شريط الرسائل */
+const MSGS = [
+  'غسق ليش تردين تخسريني',
+  'غسق انتبهي ترا اذا خسرت احذفها',
+  'ولج غويسقق صار رايج تخسريني هااااا؟؟؟؟؟',
+  'عوفي الرسايل انتبهي للعب',
+  'ولج ركزي موتبجين اذا خسرتي',
+  'مو جاي اكلج عوفي الرسايل لا تقريهن ؟',
+  'استغفرالله',
+  'عينج حبي',
+  'خالي شنيه انطينا مجال',
+  'خل افوز 🥹🥹'
+];
+let pool = [], lastMsg = '', tickTimer = null;
+function buildPool() {
+  const list = [];
+  MSGS.forEach(m => { const n = 2 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) list.push(m); });
+  for (let t = 0; t < 200; t++) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    if (list.every((m, i) => i === 0 || m !== list[i - 1])) break;
+  }
+  return list;
+}
+function nextMsg() {
+  if (!pool.length) pool = buildPool();
+  let m = pool.shift();
+  if (m === lastMsg && pool.length) { pool.push(m); m = pool.shift(); }
+  lastMsg = m;
+  return m;
+}
+function flyMsg() {
+  const bar = $('ticker'), el = document.createElement('span');
+  el.className = 'tmsg'; el.textContent = nextMsg();
+  bar.appendChild(el);
+  const W = bar.clientWidth, w = el.offsetWidth;
+  el.style.transform = 'translate(' + W + 'px,-50%)';
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.style.transform = 'translate(' + ((W - w) / 2) + 'px,-50%)';
+    setTimeout(() => el.remove(), 2800);
+    return;
+  }
+  const a = el.animate(
+    [{ transform: 'translate(' + W + 'px,-50%)' }, { transform: 'translate(' + (-w) + 'px,-50%)' }],
+    { duration: 3400, easing: 'linear', fill: 'forwards' });
+  a.onfinish = () => el.remove();
+}
+function startTicker() { if (tickTimer) return;
